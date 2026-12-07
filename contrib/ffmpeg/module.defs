@@ -13,7 +13,7 @@ $(eval $(call import.MODULE.defs,FFMPEG,ffmpeg,$(__deps__)))
 $(eval $(call import.CONTRIB.defs,FFMPEG))
 
 FFMPEG.FETCH.url    = https://github.com/HandBrake/HandBrake-contribs/releases/download/contribs2/ffmpeg-9.1.tar.bz2
-FFMPEG.FETCH.url   += https://ffmpeg.org/releases/ffmpeg-8.0.2.tar.bz2
+FFMPEG.FETCH.url   += https://ffmpeg.org/releases/ffmpeg-9.1.tar.bz2
 FFMPEG.FETCH.sha256 = 1ba978f21a9cdf3506a98afb6b410f62c42a7225b08952ff437204156dfe7bef
 
 FFMPEG.GCC.args.c_std =
