@@ -60,13 +60,13 @@ index e058b06280..4136a5d623 100644
  static int mov_write_int8_metadata(AVFormatContext *s, AVIOContext *pb,
                                     const char *name, const char *tag,
                                     int len)
-@@ -4823,6 +4865,9 @@ static int mov_write_ilst_tag(AVIOContext *pb, MOVMuxContext *mov,
+@@ -5006,6 +5048,9 @@ static int mov_write_ilst_tag(AVIOContext *pb, MOVMuxContext *mov,
      mov_write_trkn_tag(pb, mov, s, 0); // track number
      mov_write_trkn_tag(pb, mov, s, 1); // disc number
      mov_write_tmpo_tag(pb, s);
 +    mov_write_itmf_tag(pb, s, "iTunEXTC", "iTunEXTC");
 +    mov_write_itmf_tag(pb, s, "iTunMOVI", "iTunMOVI");
-+
+     mov_write_custom_metadata(s, pb, "com.apple.iTunes", "DISCSUBTITLE", "disc_subtitle");
      return update_size(pb, pos);
  }
  
