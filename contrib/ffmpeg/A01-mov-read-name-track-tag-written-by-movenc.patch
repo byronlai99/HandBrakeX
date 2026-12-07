@@ -1,20 +1,17 @@
-From a6e134197eaf4c448f47327309c030d14df13172 Mon Sep 17 00:00:00 2001
+From 9a0b18b54dabca3b7b05d23cd12a7cd7e2346640 Mon Sep 17 00:00:00 2001
 From: John Stebbins <jstebbins@jetheaddev.com>
 Date: Fri, 29 Aug 2025 09:52:13 +0200
-Subject: [PATCH] mov: read 'name' track tag written by movenc
-
-FFmpeg 9.1 already recognizes the QuickTime 'name' atom, but maps it to
-"name". HandBrake expects this raw track-name atom to be exposed as "title".
+Subject: [PATCH 01/20] mov: read 'name' track tag written by movenc
 
 ---
  libavformat/mov.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/libavformat/mov.c b/libavformat/mov.c
+index 4aeb80a5ca..0612fc545c 100644
 --- a/libavformat/mov.c
 +++ b/libavformat/mov.c
-@@ -401,7 +401,7 @@ static int mov_read_udta_string(MOVContext *c, AVIOContext *pb, MOVAtom atom)
-     case MKTAG( 'l','o','c','i'):
+@@ -402,7 +402,7 @@ static int mov_read_udta_string(MOVContext *c, AVIOContext *pb, MOVAtom atom)
          return mov_metadata_loci(c, pb, atom.size);
      case MKTAG( 'm','a','n','u'): key = "make"; break;
      case MKTAG( 'm','o','d','l'): key = "model"; break;
@@ -22,5 +19,7 @@ diff --git a/libavformat/mov.c b/libavformat/mov.c
 +    case MKTAG( 'n','a','m','e'): key = "title"; raw = 1; break;
      case MKTAG( 'p','c','s','t'): key = "podcast";
          parse = mov_metadata_int8_no_padding; break;
+     case MKTAG( 'p','g','a','p'): key = "gapless_playback";
 -- 
-2.39.5 (Apple Git-154)
+2.54.0 (Apple Git-157)
+
