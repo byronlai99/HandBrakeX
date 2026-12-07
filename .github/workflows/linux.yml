@@ -1,6 +1,10 @@
 name: Linux Build
 
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore:
+      - ffmpeg-9.1-hb-dll-1.11.2
+  pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
