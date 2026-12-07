@@ -55,6 +55,16 @@ jobs:
         if: steps.cargo-c-toolchain.outputs.cache-hit != 'true'
         run: cargo install cargo-c
 
+      - name: Save Cargo-C toolchain cache
+        if: steps.cargo-c-toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/bin/cargo-capi
+            ~/.cargo/bin/cargo-cbuild
+            ~/.cargo/bin/cargo-cinstall
+          key: ${{ runner.os }}-${{ runner.arch }}-hb-dll-cargo-c-toolchain
+
       - name: Configure Windows x64 build
         run: |
           TOOLCHAIN_BIN="$GITHUB_WORKSPACE/toolchains/mingw-w64-toolchain-11.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/bin"
