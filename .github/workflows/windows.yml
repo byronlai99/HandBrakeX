@@ -59,7 +59,7 @@ jobs:
         run: |
           TOOLCHAIN_BIN="$GITHUB_WORKSPACE/toolchains/mingw-w64-toolchain-11.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/bin"
           echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
-          echo "/usr/bin" >> "$GITHUB_PATH"
+          export PATH="$TOOLCHAIN_BIN:/usr/bin:$PATH"
           ./configure \
             --cross=x86_64-w64-mingw32 \
             --enable-qsv \
