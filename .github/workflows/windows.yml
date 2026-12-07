@@ -51,14 +51,14 @@ jobs:
       if: steps.windows-cargo-c-toolchain.outputs.cache-hit != 'true'
       run: cargo install cargo-c
 
-    - name: Build LibHB and HandBrakeCLI
+    - name: Build LibHB
       run: |
         CWDIR=$(pwd)
         export PATH="$CWDIR/toolchains/mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/bin:${PATH}"
         export PATH=/usr/bin:$PATH
-        ./configure --cross=x86_64-w64-mingw32 --enable-qsv --enable-vce --enable-nvenc --enable-nvdec --launch-jobs=0 --launch
+        ./configure --cross=x86_64-w64-mingw32 --enable-qsv --enable-vce --enable-nvenc --enable-nvdec
         cd build
-        make pkg.create.zip
+        make -j"$(nproc)" libhb.build
 
     - name: Upload LibHandBrake
       uses: actions/upload-artifact@v7
