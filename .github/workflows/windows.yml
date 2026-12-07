@@ -1,79 +1,14 @@
-name: Windows Build
+name: Windows x64 Portable Build
 
 on: [push, pull_request, workflow_dispatch]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: \${{ github.workflow }}-\${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build_mingw_arm:
-    name: CLI / LibHB (ARM)
-    runs-on: ubuntu-24.04
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Cargo-C Toolchain Cache
-      id: windows-arm-cargo-c-toolchain
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.cargo/bin/cargo-capi
-          ~/.cargo/bin/cargo-cbuild
-          ~/.cargo/bin/cargo-cinstall
-        key: ${{ runner.os }}-${{ runner.arch }}-windows-arm-cargo-c-toolchain
-
-    - name: Environment Setup
-      run: |
-        sudo apt-get install automake autoconf build-essential libtool libtool-bin make meson nasm patch tar yasm zlib1g-dev ninja-build gzip pax
-        rustup target add aarch64-pc-windows-gnullvm
-
-    - name: Setup Toolchain
-      run: |
-        wget https://github.com/HandBrake/HandBrake-toolchains/releases/download/1.0/llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz
-        SHA=$(sha1sum llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz)
-        EXPECTED="efd3a915c7e7a1ee1a66b0ecddebc0a1b0251309  llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz"
-        if [ "$SHA" == "$EXPECTED" ];
-        then
-            echo "Toolchain Verified. Extracting ..."
-            mkdir toolchains
-            mv llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz toolchains
-            cd toolchains
-            tar xvf llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64.tar.xz
-        else
-            echo "Toolchain Verification FAILED. Exiting!"
-            return -1
-        fi
-
-    - name: Setup Cargo-C Toolchain
-      if: steps.windows-arm-cargo-c-toolchain.outputs.cache-hit != 'true'
-      run: |
-        cargo install cargo-c
-
-    - name: Build CLI and LibHB
-      run: |
-        export PATH="/home/runner/work/HandBrake/HandBrake/toolchains/llvm-mingw-20260324-ucrt-ubuntu-22.04-x86_64/bin:${PATH}"
-        export PATH=/usr/bin:$PATH
-        ./configure --cross=aarch64-w64-mingw32 --launch-jobs=0 --launch
-        cd build
-        make pkg.create.zip
-        cd libhb
-        mv hb.dll hb_a64.dll
-
-    - name: Upload HandBrakeCLI
-      uses: actions/upload-artifact@v7
-      with:
-        name: HandBrakeCLI_ARM64
-        path: ./build/HandBrakeCLI.exe
-
-    - name: Upload LibHB
-      uses: actions/upload-artifact@v7
-      with:
-        name: LibHandBrake_ARM64
-        path: ./build/libhb/hb_a64.dll
-
   build_mingw:
-    name: CLI / LibHB
+    name: Build LibHB (x64)
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v7
@@ -86,11 +21,13 @@ jobs:
           ~/.cargo/bin/cargo-capi
           ~/.cargo/bin/cargo-cbuild
           ~/.cargo/bin/cargo-cinstall
-        key: ${{ runner.os }}-${{ runner.arch }}-windows-cargo-c-toolchain
+        key: \${{ runner.os }}-\${{ runner.arch }}-windows-cargo-c-toolchain
 
     - name: Setup Environment
       run: |
-        sudo apt-get install automake autoconf build-essential libtool libtool-bin make meson nasm patch tar yasm zlib1g-dev ninja-build gzip pax libssl-dev
+        sudo apt-get update
+        sudo apt-get purge cmake -y
+        sudo apt-get install -y automake autoconf build-essential intltool libtool libtool-bin make meson nasm patch tar yasm zlib1g-dev ninja-build gzip pax cmake libssl-dev
         rustup target add x86_64-pc-windows-gnu
 
     - name: Setup Toolchain
@@ -98,174 +35,102 @@ jobs:
         wget https://github.com/HandBrake/HandBrake-toolchains/releases/download/1.0/mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64.tar.gz
         SHA=$(sha1sum mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64.tar.gz)
         EXPECTED="43abbe33e79d273da2cd102fe45e196b56b5bc92  mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64.tar.gz"
-        if [ "$SHA" == "$EXPECTED" ];
+        if [ "$SHA" == "$EXPECTED" ]
         then
             echo "Toolchain Verified. Extracting ..."
             mkdir toolchains
             mv mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64.tar.gz toolchains
             cd toolchains
             tar xvf mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64.tar.gz
-            cd mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/
-            pwd
         else
             echo "Toolchain Verification FAILED. Exiting!"
-            return -1
+            exit 1
         fi
 
     - name: Setup Cargo-C Toolchain
       if: steps.windows-cargo-c-toolchain.outputs.cache-hit != 'true'
-      run: |
-        cargo install cargo-c
+      run: cargo install cargo-c
 
-    - name: Build CLI and LibHB
+    - name: Build LibHB and HandBrakeCLI
       run: |
-        export PATH="/home/runner/work/HandBrake/HandBrake/toolchains/mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/bin:${PATH}"
+        CWDIR=$(pwd)
+        export PATH="$CWDIR/toolchains/mingw-w64-toolchain-12.0.0-ucrt-linux-x86_64/mingw-w64-x86_64/bin:\${PATH}"
         export PATH=/usr/bin:$PATH
         ./configure --cross=x86_64-w64-mingw32 --enable-qsv --enable-vce --enable-nvenc --enable-nvdec --launch-jobs=0 --launch
         cd build
         make pkg.create.zip
 
-    - name: Upload HandBrakeCLI
+    - name: Upload LibHandBrake
       uses: actions/upload-artifact@v7
       with:
-        name: HandBrakeCLI
-        path: ./build/HandBrakeCLI.exe
-
-    - name: Upload LibHB
-      uses: actions/upload-artifact@v7
-      with:
-        name: LibHandBrake
+        name: LibHandBrake-x64
         path: ./build/libhb/hb.dll
+        if-no-files-found: error
+        retention-days: 7
 
-  build_gui:
-    name: Windows UI
+  build_portable:
+    name: Build Windows Portable (x64)
     runs-on: windows-2022
-    needs: [build_mingw]
-
+    needs: build_mingw
     steps:
     - uses: actions/checkout@v7
+
+    - name: Setup .NET 10
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: "10.0.x"
+
+    - name: Restore NuGet Packages
+      run: dotnet restore win\CS\HandBrake.sln
+      shell: pwsh
 
     - name: Download LibHandBrake
       uses: actions/download-artifact@v8
       with:
-       name: LibHandBrake
-       path: win/CS/HandBrakeWPF/bin/publish
+        name: LibHandBrake-x64
+        path: win\CS\HandBrakeWPF\bin\publish
 
-    - name: Setup .NET 10
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: "10.0.x"
-
-    - name: Add NSIS to PATH
-      shell: pwsh
-      run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files (x86)\NSIS"
-
-    - name: Build Windows GUI
+    - name: Build Windows GUI (skip installer)
       shell: pwsh
       run: |
-        dotnet msbuild win\cs\build.xml /t:x64
+        $env:Path += ";C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin"
+        msbuild win\cs\build.xml "/t:X64Setup;BuildSoftware" /p:Profile=Release
 
-    - name: Prepare Package
-      run: |
-        echo "Setting up context"
-        dir
-        git rev-parse --short HEAD > gitHash.txt
-        set /p gitHash=<gitHash.txt
-        set FILENAME=HandBrake-%gitHash%-x64-Win_GUI.exe
-        set FILENAMEZIP=HandBrake-%gitHash%-x64-Win_GUI.zip
-        echo %FILENAME%
-        echo %FILENAMEZIP%
-        echo "Renaming Windows Installer file"
-        cd win/CS/HandBrakeWPF/bin/publish/
-        dir
-        move HandBrake-*-Win_GUI.exe %FILENAME%
-        dir
-        cd ..
-        dir
-        echo "Creating Zip Package"
-        rmdir /q /s Debug
-        move publish HandBrake
-        7z a %FILENAMEZIP% * -x!Release\ -x!HandBrake\%FILENAME% -x!HandBrake\*.nsi -x!HandBrake\*.config -x!*HandBrake\*.xml -x!*HandBrake\*.pdb -x!*HandBrake\*.bmp  -x!HandBrake\*.zip -x!HandBrake\*.bz2 -x!HandBrake\*.msi -mx9
-        dir
-        cd ../../../../
-        dir
-      shell: cmd
-
-    - name: Upload HandBrake Installer
-      uses: actions/upload-artifact@v7
-      with:
-        path: win/CS/HandBrakeWPF/bin/HandBrake/HandBrake-*-x64-Win_GUI.exe
-        archive: false
-
-    - name: Upload HandBrake ZIP
-      uses: actions/upload-artifact@v7
-      with:
-        path: win/CS/HandBrakeWPF/bin/HandBrake-*-x64-Win_GUI.zip
-        archive: false
-
-  build_gui_arm:
-    name: Windows UI ARM
-    runs-on: windows-2022
-    needs: [build_mingw_arm]
-
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Download LibHandBrake_ARM64
-      uses: actions/download-artifact@v8
-      with:
-       name: LibHandBrake_ARM64
-       path: win/CS/HandBrakeWPF/bin/publish
-
-    - name: Setup .NET 10
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: "10.0.x"
-
-    - name: Add NSIS to PATH
-      shell: pwsh
-      run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files (x86)\NSIS"
-
-    - name: Build Windows GUI
+    - name: Prepare Portable ZIP
       shell: pwsh
       run: |
-        dotnet msbuild win\cs\build.xml /t:arm64
+        $publishDir = Join-Path $env:GITHUB_WORKSPACE "win\CS\HandBrakeWPF\bin\publish"
+        $requiredFiles = @("HandBrake.exe", "hb.dll", "portable.ini.template")
+        foreach ($file in $requiredFiles) {
+            $filePath = Join-Path $publishDir $file
+            if (-not (Test-Path -LiteralPath $filePath)) {
+                throw "Required portable file is missing: $filePath"
+            }
+        }
 
-    - name: Prepare Package
-      run: |
-        echo "Setting up context"
-        dir
-        git rev-parse --short HEAD > gitHash.txt
-        set /p gitHash=<gitHash.txt
-        set FILENAME=HandBrake-%gitHash%-arm64-Win_GUI.exe
-        set FILENAMEZIP=HandBrake-%gitHash%-arm64-Win_GUI.zip
-        echo %FILENAME%
-        echo %FILENAMEZIP%
-        echo "Renaming Windows Installer file"
-        cd win/CS/HandBrakeWPF/bin/publish/
-        dir
-        move HandBrake-*-Win_GUI.exe %FILENAME%
-        dir
-        cd ..
-        dir
-        echo "Creating Zip Package"
-        rmdir /q /s Debug
-        move publish HandBrake
-        7z a %FILENAMEZIP% * -x!Release\ -x!HandBrake\%FILENAME% -x!HandBrake\*.nsi -x!HandBrake\*.config -x!*HandBrake\*.xml -x!*HandBrake\*.pdb -x!*HandBrake\*.bmp  -x!HandBrake\*.zip -x!HandBrake\*.bz2 -x!HandBrake\*.msi -mx9
-        dir
-        cd ../../../../
-        dir
-      shell: cmd
+        Rename-Item -LiteralPath (Join-Path $publishDir "portable.ini.template") -NewName "portable.ini"
 
-    - name: Upload HandBrake Installer
+        Get-ChildItem -LiteralPath $publishDir -File |
+            Where-Object { $_.Extension -in @(".nsi", ".bmp", ".pdb") } |
+            Remove-Item -Force
+
+        $artifactDir = Join-Path $env:GITHUB_WORKSPACE "artifacts"
+        New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
+
+        $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+        $zipPath = Join-Path $artifactDir "HandBrakeX-$shortSha-x86_64-Win_Portable.zip"
+        Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+
+        $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $(Split-Path $zipPath -Leaf)" | Set-Content -LiteralPath (Join-Path $artifactDir "sha256.txt")
+
+        Get-Item -LiteralPath $zipPath | Select-Object Name, Length, LastWriteTime
+        Get-Content -LiteralPath (Join-Path $artifactDir "sha256.txt")
+
+    - name: Upload HandBrake Portable
       uses: actions/upload-artifact@v7
       with:
-        path: win/CS/HandBrakeWPF/bin/HandBrake/HandBrake-*-arm64-Win_GUI.exe
-        archive: false
-
-    - name: Upload HandBrake ZIP
-      uses: actions/upload-artifact@v7
-      with:
-        path: win/CS/HandBrakeWPF/bin/HandBrake-*-arm64-Win_GUI.zip
-        archive: false
-
+        name: HandBrakeX-Windows-x64-Portable
+        path: artifacts/*
+        if-no-files-found: error
+        retention-days: 14
